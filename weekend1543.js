@@ -1,0 +1,4 @@
+(function(root){'use strict';
+function weekend(t){const d=new Date((t+19800)*1000).getUTCDay();return d===0||d===6;}
+function check(t,w,r,mode='strict'){if(!weekend(t)||mode==='normal')return [];if(mode==='alert'||mode==='none')return ['Weekend entry disabled'];if(!w?.length||!r||r.status!=='CLEAR')return ['Weekend data or trend unavailable'];const x=w.at(-1),reasons=[];if(!(r.adx>=25))reasons.push('Weekend ADX below 25');if(!(x.rvol>=1.5))reasons.push('Weekend volume below 1.5x');const range=x.high-x.low,wick=Math.max(x.high-Math.max(x.open,x.close),Math.min(x.open,x.close)-x.low);if(range>0&&wick/range>=.6)reasons.push('Weekend long wick');if(range>=2*x.atr)reasons.push('Weekend spike');return reasons;}
+const api={weekend,check};if(typeof module==='object')module.exports=api;else root.Weekend1543=api;})(globalThis);

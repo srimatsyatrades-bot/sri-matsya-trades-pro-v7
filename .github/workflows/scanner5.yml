@@ -1,0 +1,23 @@
+name: V7 Stage 5 scanner
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '2-59/5 * * * *'
+permissions:
+  contents: read
+concurrency:
+  group: v7-stage5-scanner
+  cancel-in-progress: false
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node cloud5/run.cjs
+        env:
+          WORKER_URL: ${{ secrets.STAGE5_WORKER_URL }}
+          ADMIN_TOKEN: ${{ secrets.STAGE5_ADMIN_TOKEN }}
