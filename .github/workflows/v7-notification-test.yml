@@ -12,7 +12,7 @@ jobs:
     timeout-minutes: 5
 
     steps:
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: '22'
 
@@ -23,20 +23,29 @@ jobs:
         run: |
           node <<'JS'
           async function main() {
+            if (!process.env.BOT_TOKEN || !process.env.CHAT_ID) {
+              throw new Error('Missing Telegram configuration');
+            }
+
             const r = await fetch(
               'https://api.telegram.org/bot' +
-              process.env.BOT_TOKEN + '/sendMessage',
+              process.env.BOT_TOKEN.trim() +
+              '/sendMessage',
               {
                 method: 'POST',
-                headers: {'Content-Type':'application/json'},
+                headers: {
+                  'Content-Type': 'application/json'
+                },
                 body: JSON.stringify({
-                  chat_id: process.env.CHAT_ID,
+                  chat_id: process.env.CHAT_ID.trim(),
                   text: 'SRI MATSYA TRADES PRO V7\nTELEGRAM TEST SUCCESS\nTest only - No trading signal.'
                 }),
                 signal: AbortSignal.timeout(15000)
               }
             );
+
             const j = await r.json();
+
             if (!r.ok || !j.ok) {
               console.error('TELEGRAM FAILED HTTP', r.status);
               process.exitCode = 1;
@@ -44,13 +53,18 @@ jobs:
               console.log('TELEGRAM TEST ACCEPTED');
             }
           }
+
           main().catch(() => {
             console.error('TELEGRAM TEST FAILED');
             process.exitCode = 1;
           });
           JS
 
-      - name: Mobile Push Test
+      - name: Install Web Push
+        if: always()
+        run: npm install --no-save --ignore-scripts web-push@3.6.7
+
+      - name: Mobile Push Diagnostic Test
         if: always()
         env:
           SUB: ${{ secrets.V7_PUSH_SUBSCRIPTION }}
@@ -58,29 +72,206 @@ jobs:
           PRIVATE_KEY: ${{ secrets.V7_VAPID_PRIVATE }}
           SUBJECT: ${{ secrets.V7_VAPID_SUBJECT }}
         run: |
-          npm install --no-save --ignore-scripts web-push@3.6.7
           node <<'JS'
-          async function main() {
-            const push = require('web-push');
-            push.setVapidDetails(
-              process.env.SUBJECT,
-              process.env.PUBLIC_KEY,
-              process.env.PRIVATE_KEY
-            );
-            await push.sendNotification(
-              JSON.parse(process.env.SUB),
-              JSON.stringify({
-                title: 'SRI MATSYA TRADES PRO V7',
-                body: 'MOBILE PUSH TEST SUCCESS - No trading signal.',
-                tag: 'v7-test-' + Date.now()
-              }),
-              {TTL:300, timeout:15000}
-            );
-            console.log('MOBILE PUSH TEST ACCEPTED');
+          const crypto = require('node:crypto');
+
+          let stage = 'INITIALIZATION';
+
+          function check(condition, message) {
+            if (!condition) {
+              console.error('FAIL:', message);
+              throw new Error('VALIDATION_FAILED');
+            }
+            console.log('PASS:', message);
           }
+
+          async function main() {
+            stage = 'LOAD_WEB_PUSH';
+            const push = require('web-push');
+
+            stage = 'CHECK_REQUIRED_SECRETS';
+
+            const subText = (process.env.SUB || '').trim();
+            const publicKey = (process.env.PUBLIC_KEY || '').trim();
+            const privateKey = (process.env.PRIVATE_KEY || '').trim();
+            const subject = (process.env.SUBJECT || '').trim();
+
+            check(subText.length > 0, 'Subscription present');
+            check(publicKey.length > 0, 'VAPID public key present');
+            check(privateKey.length > 0, 'VAPID private key present');
+            check(subject.length > 0, 'VAPID subject present');
+
+            stage = 'CHECK_VAPID_FORMAT';
+
+            check(
+              /^[A-Za-z0-9_-]+$/.test(publicKey),
+              'Public key format'
+            );
+
+            check(
+              /^[A-Za-z0-9_-]+$/.test(privateKey),
+              'Private key format'
+            );
+
+            const pub = Buffer.from(publicKey, 'base64url');
+            const priv = Buffer.from(privateKey, 'base64url');
+
+            check(pub.length === 65, 'Public key length 65 bytes');
+            check(priv.length === 32, 'Private key length 32 bytes');
+            check(pub[0] === 4, 'Public key point format');
+
+            stage = 'CHECK_VAPID_KEY_PAIR';
+
+            const ecdh = crypto.createECDH('prime256v1');
+            ecdh.setPrivateKey(priv);
+
+            check(
+              ecdh.getPublicKey().equals(pub),
+              'VAPID public and private keys match'
+            );
+
+            stage = 'CHECK_VAPID_SUBJECT';
+
+            check(
+              /^mailto:[^\s@]+@[^\s@]+\.[^\s@]+$/.test(subject),
+              'VAPID mailto subject format'
+            );
+
+            stage = 'PARSE_SUBSCRIPTION_JSON';
+
+            let sub;
+
+            try {
+              sub = JSON.parse(subText);
+            } catch {
+              console.error('FAIL: Invalid subscription JSON');
+              throw new Error('INVALID_JSON');
+            }
+
+            check(
+              sub && typeof sub === 'object' && !Array.isArray(sub),
+              'Subscription JSON object'
+            );
+
+            stage = 'CHECK_SUBSCRIPTION_ENDPOINT';
+
+            check(
+              typeof sub.endpoint === 'string',
+              'Subscription endpoint present'
+            );
+
+            const endpoint = new URL(sub.endpoint);
+
+            check(
+              endpoint.protocol === 'https:',
+              'Subscription endpoint HTTPS'
+            );
+
+            stage = 'CHECK_SUBSCRIPTION_KEYS';
+
+            check(
+              sub.keys && typeof sub.keys === 'object',
+              'Subscription keys object'
+            );
+
+            check(
+              typeof sub.keys.p256dh === 'string',
+              'Subscription p256dh present'
+            );
+
+            check(
+              typeof sub.keys.auth === 'string',
+              'Subscription auth present'
+            );
+
+            check(
+              /^[A-Za-z0-9_-]+$/.test(sub.keys.p256dh),
+              'Subscription p256dh format'
+            );
+
+            check(
+              /^[A-Za-z0-9_-]+$/.test(sub.keys.auth),
+              'Subscription auth format'
+            );
+
+            const deviceKey = Buffer.from(
+              sub.keys.p256dh, 'base64url'
+            );
+
+            const authKey = Buffer.from(
+              sub.keys.auth, 'base64url'
+            );
+
+            check(
+              deviceKey.length === 65 && deviceKey[0] === 4,
+              'Subscription p256dh length and point format'
+            );
+
+            check(
+              authKey.length === 16,
+              'Subscription auth length'
+            );
+
+            stage = 'CONFIGURE_VAPID';
+
+            push.setVapidDetails(
+              subject,
+              publicKey,
+              privateKey
+            );
+
+            console.log('PASS: VAPID configuration');
+
+            stage = 'SEND_MOBILE_NOTIFICATION';
+
+            const payload = JSON.stringify({
+              title: 'SRI MATSYA TRADES PRO V7',
+              body: 'MOBILE PUSH TEST SUCCESS - No trading signal.',
+              tag: 'v7-test-' + Date.now()
+            });
+
+            const result = await push.sendNotification(
+              sub,
+              payload,
+              {
+                TTL: 300,
+                timeout: 15000,
+                urgency: 'high'
+              }
+            );
+
+            console.log(
+              'PUSH PROVIDER HTTP STATUS:',
+              result.statusCode
+            );
+
+            console.log('MOBILE PUSH TEST ACCEPTED');
+            console.log('Check actual notification on Redmi mobile');
+          }
+
           main().catch(e => {
-            console.error('MOBILE PUSH TEST FAILED',
-              e.statusCode || 'CONFIG_OR_NETWORK');
+            console.error('FAILED STAGE:', stage);
+
+            if (Number.isInteger(e.statusCode)) {
+              console.error('PUSH HTTP STATUS:', e.statusCode);
+            } else {
+              const allowed = [
+                'ECONNRESET',
+                'ETIMEDOUT',
+                'ENOTFOUND',
+                'ECONNREFUSED',
+                'EAI_AGAIN'
+              ];
+
+              console.error(
+                'ERROR TYPE:',
+                allowed.includes(e.code)
+                  ? e.code
+                  : 'CONFIG_OR_RUNTIME_ERROR'
+              );
+            }
+
+            console.error('Secret values are not printed.');
             process.exitCode = 1;
           });
           JS
