@@ -1,0 +1,19 @@
+{
+  "name": "sri-matsya-trades-v7-stage5",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-11-28",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "sri-matsya-v7-stage5-db",
+      "database_id": "de6c79b3-e8ac-4acd-88d9-246817773d84"
+    }
+  ],
+  "preview_urls": false,
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true
+    }
+  }
+}

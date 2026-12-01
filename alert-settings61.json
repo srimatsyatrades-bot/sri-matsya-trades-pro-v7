@@ -1,0 +1,138 @@
+{
+  "version": 4,
+  "enabled": true,
+  "indicators": {
+    "h": true,
+    "c": true,
+    "l": true,
+    "w15": true,
+    "h144": true,
+    "c144": true,
+    "l144": true,
+    "ema21": true,
+    "ema50": true,
+    "ema200": true,
+    "vwap": true,
+    "ema50h": true,
+    "ema50l": true,
+    "ema200h": true,
+    "ema200l": true
+  },
+  "timeframes": {
+    "180": true,
+    "300": true,
+    "900": true,
+    "1800": true,
+    "3600": true,
+    "7200": true,
+    "14400": true,
+    "21600": true,
+    "86400": true
+  },
+  "types": {
+    "candleCross": true,
+    "indicatorCross": true,
+    "nextCandle": true,
+    "confirmedEntry": true,
+    "exitWarning": true,
+    "rejection": true,
+    "breakout": true,
+    "retest": true,
+    "targetAchieved": true,
+    "mtfZone": true,
+    "conditionChange": true
+  },
+  "delivery": {
+    "telegram": true,
+    "mobilePush": true
+  },
+  "closedCandlesOnly": true,
+  "targets": {
+    "h": true,
+    "c": true,
+    "l": true,
+    "w15": true,
+    "h144": true,
+    "c144": true,
+    "l144": true,
+    "ema21": true,
+    "ema50": true,
+    "ema200": true,
+    "vwap": true,
+    "ema50h": true,
+    "ema50l": true,
+    "ema200h": true,
+    "ema200l": true
+  },
+  "compression": {
+    "enabled": true,
+    "mode": "OPTION2",
+    "thresholdATR": 0.5,
+    "moderateATR": 1,
+    "period": 14,
+    "requireBreakout": true,
+    "requireRetest": true,
+    "timeframes": {
+      "180": false,
+      "300": false,
+      "900": true,
+      "1800": false,
+      "3600": true,
+      "7200": false,
+      "14400": true,
+      "21600": false,
+      "86400": false
+    },
+    "presets": {
+      "BASELINE": [],
+      "OPTION1": [
+        900,
+        3600
+      ],
+      "OPTION2": [
+        900,
+        3600,
+        14400
+      ]
+    },
+    "backtestDays": [
+      7,
+      30,
+      90,
+      180,
+      365
+    ],
+    "partial": {
+      "enabled": true,
+      "minLines": 4,
+      "minFamilies": 3,
+      "nearATR": 0.25
+    },
+    "rejection": {
+      "enabled": true,
+      "requireConfirmation": true,
+      "validBars": 3
+    },
+    "breakout": {
+      "enabled": true,
+      "requireRetest": true,
+      "requireConfirmation": true,
+      "maxBars": 6,
+      "toleranceATR": 0.1,
+      "entryMethods": {
+        "aggressive": false,
+        "confirmation": true
+      }
+    },
+    "earlyWarning": {
+      "enabled": true,
+      "monitorTF": 300,
+      "contextTF": [
+        900,
+        3600,
+        14400
+      ],
+      "closedCandlesOnly": true
+    }
+  }
+}

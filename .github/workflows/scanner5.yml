@@ -11,7 +11,7 @@ concurrency:
 jobs:
   scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,3 +21,18 @@ jobs:
         env:
           WORKER_URL: ${{ secrets.STAGE5_WORKER_URL }}
           ADMIN_TOKEN: ${{ secrets.STAGE5_ADMIN_TOKEN }}
+      - name: Install notification dependency
+        if: always()
+        run: npm install --no-save --ignore-scripts web-push@3.6.7
+      - name: Deliver V7 notification outbox
+        if: always()
+        run: node cloud5/deliver-v7.cjs
+        env:
+          WORKER_URL: ${{ secrets.STAGE5_WORKER_URL }}
+          ADMIN_TOKEN: ${{ secrets.STAGE5_ADMIN_TOKEN }}
+          V7_TELEGRAM_TOKEN: ${{ secrets.V7_TELEGRAM_TOKEN }}
+          V7_TELEGRAM_CHAT_ID: ${{ secrets.V7_TELEGRAM_CHAT_ID }}
+          V7_PUSH_SUBSCRIPTION: ${{ secrets.V7_PUSH_SUBSCRIPTION }}
+          V7_VAPID_PUBLIC: ${{ secrets.V7_VAPID_PUBLIC }}
+          V7_VAPID_PRIVATE: ${{ secrets.V7_VAPID_PRIVATE }}
+          V7_VAPID_SUBJECT: ${{ secrets.V7_VAPID_SUBJECT }}

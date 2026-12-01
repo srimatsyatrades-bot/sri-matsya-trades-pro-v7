@@ -20,9 +20,10 @@ self.addEventListener("push", event => {
 
   event.waitUntil(
     self.registration.showNotification(
-      data.title || "BTC EMA PRO",
+      data.title || "SRI MATSYA TRADES PRO V7",
       {
-        body: data.body || "New BTC Alert",
+        body: data.body || "New V7 Alert",
+        tag: data.tag || undefined,
         vibrate: [200, 100, 200],
         data: {
           url: self.registration.scope

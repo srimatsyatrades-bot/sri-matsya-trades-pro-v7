@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict'),{snapshot}=require('./v7-snapshot.cjs');
+const now=1800000000, event={side:'LONG',entryCandidate:true,entryMethod:'CONFIRMATION',setupId:'test',market:'BTCUSD',time:now,setupExpiresAt:now+300,price:100};
+const m={symbol:'BTCUSD',errors:[],series:{300:[]},results:[{tf:300,candleEnd:now,decision:'LONG',candidates:[{side:'LONG',eligible:true,target:{valid:true}}]}]};
+const deps={M:{features:()=>[{time:now-600,atr:1},{time:now-300,atr:1}]},U:{snapshot:()=>({missing:[],zones:[]})},F:{create:()=>({version:1,setups:[]}),update:old=>({state:old,events:[event]})},E:require('../entryguard61')};
+assert.equal(snapshot(m,null,now,deps).entries.length,1);
+assert.equal(snapshot(m,{lastCandle:now},now,deps),null);
+assert.equal(snapshot({...m,errors:['API']},null,now,deps),null);
+assert.equal(snapshot({...m,results:[{...m.results[0],decision:'WAIT'}]},null,now,deps).entries.length,0);
+assert.equal(snapshot(m,{version:4,lastCandle:now-300},now,deps).version,4);
+assert.equal(snapshot(m,null,now,{...deps,U:{snapshot:()=>({missing:['CPR'],zones:[]})}}),null);
+console.log('6 V7 SNAPSHOT TESTS PASSED');
