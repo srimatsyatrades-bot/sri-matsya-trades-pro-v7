@@ -1,0 +1,86 @@
+name: V7 Notification Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Telegram Test
+        env:
+          BOT_TOKEN: ${{ secrets.V7_TELEGRAM_TOKEN }}
+          CHAT_ID: ${{ secrets.V7_TELEGRAM_CHAT_ID }}
+        run: |
+          node <<'JS'
+          async function main() {
+            const r = await fetch(
+              'https://api.telegram.org/bot' +
+              process.env.BOT_TOKEN + '/sendMessage',
+              {
+                method: 'POST',
+                headers: {'Content-Type':'application/json'},
+                body: JSON.stringify({
+                  chat_id: process.env.CHAT_ID,
+                  text: 'SRI MATSYA TRADES PRO V7\nTELEGRAM TEST SUCCESS\nTest only - No trading signal.'
+                }),
+                signal: AbortSignal.timeout(15000)
+              }
+            );
+            const j = await r.json();
+            if (!r.ok || !j.ok) {
+              console.error('TELEGRAM FAILED HTTP', r.status);
+              process.exitCode = 1;
+            } else {
+              console.log('TELEGRAM TEST ACCEPTED');
+            }
+          }
+          main().catch(() => {
+            console.error('TELEGRAM TEST FAILED');
+            process.exitCode = 1;
+          });
+          JS
+
+      - name: Mobile Push Test
+        if: always()
+        env:
+          SUB: ${{ secrets.V7_PUSH_SUBSCRIPTION }}
+          PUBLIC_KEY: ${{ secrets.V7_VAPID_PUBLIC }}
+          PRIVATE_KEY: ${{ secrets.V7_VAPID_PRIVATE }}
+          SUBJECT: ${{ secrets.V7_VAPID_SUBJECT }}
+        run: |
+          npm install --no-save --ignore-scripts web-push@3.6.7
+          node <<'JS'
+          async function main() {
+            const push = require('web-push');
+            push.setVapidDetails(
+              process.env.SUBJECT,
+              process.env.PUBLIC_KEY,
+              process.env.PRIVATE_KEY
+            );
+            await push.sendNotification(
+              JSON.parse(process.env.SUB),
+              JSON.stringify({
+                title: 'SRI MATSYA TRADES PRO V7',
+                body: 'MOBILE PUSH TEST SUCCESS - No trading signal.',
+                tag: 'v7-test-' + Date.now()
+              }),
+              {TTL:300, timeout:15000}
+            );
+            console.log('MOBILE PUSH TEST ACCEPTED');
+          }
+          main().catch(e => {
+            console.error('MOBILE PUSH TEST FAILED',
+              e.statusCode || 'CONFIG_OR_NETWORK');
+            process.exitCode = 1;
+          });
+          JS
